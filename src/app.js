@@ -1,0 +1,63 @@
+const express = require('express');
+const helmet = require('helmet');
+const cors = require('cors');
+
+const { generalLimiter } = require('./middleware/rateLimiters');
+const healthRouter = require('./routes/health');
+const submissionsRouter = require('./routes/submissions');
+const adminRouter = require('./routes/admin');
+
+function createApp() {
+  const app = express();
+
+  if (process.env.TRUST_PROXY === 'true') {
+    app.set('trust proxy', 1);
+  }
+
+  const allowedOrigins = (process.env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+
+  app.use(
+    helmet({
+      contentSecurityPolicy: false,
+    })
+  );
+
+  app.use(
+    cors({
+      origin(origin, callback) {
+        if (!origin || allowedOrigins.includes(origin)) {
+          return callback(null, true);
+        }
+        return callback(new Error('Not allowed by CORS'));
+      },
+      methods: ['GET', 'POST'],
+    })
+  );
+
+  app.use(express.json({ limit: '10kb' }));
+  app.use(generalLimiter);
+
+  app.use('/api', healthRouter);
+  app.use('/api', submissionsRouter);
+  app.use('/api/admin', adminRouter);
+
+  app.use((req, res) => {
+    res.status(404).json({ error: 'Not found' });
+  });
+
+  // eslint-disable-next-line no-unused-vars
+  app.use((err, req, res, next) => {
+    if (err && err.message === 'Not allowed by CORS') {
+      return res.status(403).json({ error: 'Forbidden' });
+    }
+    console.error(err);
+    res.status(500).json({ error: 'Internal server error' });
+  });
+
+  return app;
+}
+
+module.exports = { createApp };

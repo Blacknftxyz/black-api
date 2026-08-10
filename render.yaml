@@ -1,0 +1,31 @@
+# Render Blueprint for the BLACK backend.
+# Deploy: Render dashboard -> New -> Blueprint -> select this repo.
+# Provisions a managed Postgres database AND the API web service together.
+
+databases:
+  - name: black-postgres
+    databaseName: black
+    user: black
+    plan: free
+
+services:
+  - type: web
+    name: black-api
+    env: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: black-postgres
+          property: connectionString
+      - key: DATABASE_SSL
+        value: "true"
+      - key: TRUST_PROXY
+        value: "true"
+      - key: ADMIN_API_KEY
+        generateValue: true
+      - key: ALLOWED_ORIGINS
+        sync: false
