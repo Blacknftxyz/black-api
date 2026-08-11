@@ -21,12 +21,32 @@ Two options, matching what's already in this repo:
 
 ## Endpoints
 
-| Method | Path                | Auth              | Description                          |
-| ------ | -------------------- | ----------------- | ------------------------------------- |
-| GET    | `/api/health`         | none               | DB connectivity check                 |
-| POST   | `/api/submit`         | rate-limited       | `{ walletAddress, followedX }` -> insert |
-| GET    | `/api/admin/wallets`  | `x-admin-key`      | JSON list (`?limit=&offset=`)         |
-| GET    | `/api/admin/export`   | `x-admin-key`      | CSV download                          |
+| Method | Path                       | Auth              | Description                              |
+| ------ | -------------------------- | ----------------- | ----------------------------------------- |
+| GET    | `/api/health`               | none               | DB connectivity check                     |
+| POST   | `/api/submit`               | rate-limited       | `{ walletAddress, followedX }` -> insert  |
+| GET    | `/api/tasks`                 | none               | Active claim-flow tasks, ordered by position |
+| GET    | `/api/admin/wallets`        | `x-admin-key`      | JSON list (`?limit=&offset=`)             |
+| GET    | `/api/admin/export`         | `x-admin-key`      | CSV download                              |
+| GET    | `/api/admin/tasks`           | `x-admin-key`      | All tasks (active + inactive)             |
+| POST   | `/api/admin/tasks`           | `x-admin-key`      | Create a task                             |
+| PATCH  | `/api/admin/tasks/:id`       | `x-admin-key`      | Edit a task                               |
+| DELETE | `/api/admin/tasks/:id`       | `x-admin-key`      | Delete a task                             |
+| POST   | `/api/admin/tasks/reorder`   | `x-admin-key`      | `{ order: [id, id, ...] }` -> reposition  |
+
+### Task system
+
+The claim flow is data-driven: `tasks` (migration `002_tasks.sql`) holds every step, and the frontend fetches
+`GET /api/tasks` instead of hardcoding steps. Supported `type`s: `follow_x`, `like_x`, `comment_x`, `repost_x`,
+`visit_url`, `wallet_submission`. Only `follow_x` (self-reported) and `wallet_submission` (real server-side
+validation) have working task-specific logic today — the others render generically (title, optional description,
+a link button, a self-reported continue button) so they can be added and configured from the admin panel without
+a frontend deploy, per the "extensible, not yet activated" requirement they were built under.
+
+`wallet_submission` is structurally protected at the route level: it can't be deleted, deactivated, or retyped,
+and a partial unique index (`idx_tasks_unique_wallet_submission`) guarantees at most one exists. Every mutation
+(`create`/`update`/`delete`/`reorder`) re-normalizes positions so it's always last, regardless of what a client
+requests — the final step in the flow can't be knocked out of place by a reorder call.
 
 ## Security
 
