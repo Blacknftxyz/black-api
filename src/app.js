@@ -5,6 +5,7 @@ const cors = require('cors');
 const { generalLimiter } = require('./middleware/rateLimiters');
 const healthRouter = require('./routes/health');
 const submissionsRouter = require('./routes/submissions');
+const tasksRouter = require('./routes/tasks');
 const adminRouter = require('./routes/admin');
 
 function createApp() {
@@ -33,7 +34,7 @@ function createApp() {
         }
         return callback(new Error('Not allowed by CORS'));
       },
-      methods: ['GET', 'POST'],
+      methods: ['GET', 'POST', 'PATCH', 'DELETE'],
     })
   );
 
@@ -42,6 +43,7 @@ function createApp() {
 
   app.use('/api', healthRouter);
   app.use('/api', submissionsRouter);
+  app.use('/api', tasksRouter);
   app.use('/api/admin', adminRouter);
 
   app.use((req, res) => {

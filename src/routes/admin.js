@@ -3,10 +3,13 @@ const { pool } = require('../db/pool');
 const { adminAuth } = require('../middleware/adminAuth');
 const { adminLimiter } = require('../middleware/rateLimiters');
 const { rowsToCsv } = require('../lib/csv');
+const adminTasksRouter = require('./adminTasks');
 
 const router = express.Router();
 
 router.use(adminLimiter, adminAuth);
+
+router.use('/tasks', adminTasksRouter);
 
 router.get('/wallets', async (req, res) => {
   const limit = Math.min(Number(req.query.limit) || 500, 5000);
