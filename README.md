@@ -57,6 +57,17 @@ requests — the final step in the flow can't be knocked out of place by a reord
 - Admin routes require a constant-time-compared `x-admin-key` header (`ADMIN_API_KEY` env var)
 - No secrets in source; everything comes from `DATABASE_URL` / env vars
 
+### Rate limiting behind Render's proxy chain
+
+Render fronts every service with Cloudflare, then its own internal proxy, before reaching the container —
+confirmed directly against production traffic: `X-Forwarded-For: <real client>, <cloudflare/render hop>, <render internal address>`.
+`trust proxy` must be set to `3` (not `1`) for Express to resolve `req.ip` to the real client through that chain;
+at `1`, every request resolved to Render's own shared internal address, which meant the `/api/submit` rate limiter
+(5 per 15 min) was bucketing **all** users together globally instead of per-visitor — a handful of real submissions
+anywhere would lock out everyone else with "Too many submission attempts." The rate limiters additionally key on
+`cf-connecting-ip` (Cloudflare's own verified, unspoofable client-IP header) with `req.ip` as fallback, so correctness
+doesn't depend on getting Render's exact hop count right if their infra topology ever changes.
+
 ## Production readiness
 
 - Graceful shutdown: `SIGTERM`/`SIGINT` drain the HTTP server and close the PG pool cleanly (`src/server.js`) — required for zero-downtime redeploys.
