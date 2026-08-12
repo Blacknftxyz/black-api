@@ -12,7 +12,12 @@ function createApp() {
   const app = express();
 
   if (process.env.TRUST_PROXY === 'true') {
-    app.set('trust proxy', 1);
+    // Render's ingress chain is Cloudflare -> Render's internal proxy -> this
+    // container, i.e. 3 hops between the real client and req.socket — verified
+    // directly against production X-Forwarded-For values. `1` (a single hop)
+    // under-trusted the chain and resolved req.ip to Render's own shared
+    // internal address for every request, which is what broke rate limiting.
+    app.set('trust proxy', 3);
   }
 
   const allowedOrigins = (process.env.ALLOWED_ORIGINS || '')
